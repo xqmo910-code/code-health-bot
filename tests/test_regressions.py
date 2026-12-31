@@ -218,6 +218,14 @@ def test_api_security_guards_and_live_http():
 
 
 def test_api_refuses_non_loopback_bind_without_api_key():
+    try:
+        import fastapi  # noqa: F401
+    except ImportError:
+        try:
+            import pytest
+            pytest.skip("fastapi not installed in minimal test environment")
+        except ImportError:
+            return
     from unittest.mock import patch
     import api.server as srv
     env_clean = {k: v for k, v in os.environ.items() if k not in ("API_KEY", "CODE_HEALTH_API_KEY")}
