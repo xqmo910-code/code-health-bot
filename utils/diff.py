@@ -41,8 +41,13 @@ def apply_diff_filter(file_contents: dict, changed_files: Optional[set],
     if changed_files is None:
         return file_contents
     original_count = len(file_contents)
-    filtered = {fp: c for fp, c in file_contents.items()
-                if fp in changed_files or os.path.join(target_dir, fp) in changed_files}
+    norm_changed = {os.path.normpath(p) for p in changed_files}
+    norm_target = os.path.normpath(target_dir)
+    filtered = {
+        fp: c for fp, c in file_contents.items()
+        if os.path.normpath(fp) in norm_changed
+        or os.path.normpath(os.path.join(norm_target, fp)) in norm_changed
+    }
     skipped = original_count - len(filtered)
     if skipped:
         print(f"{Colors.GREEN}✅ {original_count} dosya bulundu, "

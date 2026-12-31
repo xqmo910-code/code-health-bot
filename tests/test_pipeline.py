@@ -14,7 +14,7 @@ def test_full_run():
         result = subprocess.run(
             [sys.executable, 'main.py', '.', '--format', 'json',
              '--output', out_dir, '-q'],
-            capture_output=True, text=True, timeout=60,
+            capture_output=True, text=True, encoding='utf-8', errors='replace', timeout=60,
             cwd=os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
         )
         assert result.returncode == 0, \
@@ -37,7 +37,7 @@ def test_full_run_analyzers():
         result = subprocess.run(
             [sys.executable, 'main.py', '.', '--analyzers', 'security,quality',
              '--format', 'json', '--output', out_dir, '-q'],
-            capture_output=True, text=True, timeout=60,
+            capture_output=True, text=True, encoding='utf-8', errors='replace', timeout=60,
             cwd=os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
         )
         assert result.returncode == 0, \
@@ -72,7 +72,7 @@ def test_full_run_parallel():
         result = subprocess.run(
             [sys.executable, 'main.py', '.', '--format', 'json',
              '--output', out_dir, '-q', '--parallel', '2'],
-            capture_output=True, text=True, timeout=120,
+            capture_output=True, text=True, encoding='utf-8', errors='replace', timeout=120,
             cwd=os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
         )
         assert result.returncode == 0, \
