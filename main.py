@@ -12,6 +12,14 @@ _PROJECT_ROOT = os.path.dirname(os.path.abspath(__file__))
 if _PROJECT_ROOT not in sys.path:
     sys.path.insert(0, _PROJECT_ROOT)
 
+# Windows cp1252 ve ASCII locale Linux ortamlarında emoji/Türkçe çıktı güvenliği
+for _stream in (sys.stdout, sys.stderr):
+    if hasattr(_stream, "reconfigure"):
+        try:
+            _stream.reconfigure(encoding="utf-8", errors="replace")
+        except Exception:
+            pass
+
 from config import (
     AnalysisConfig,
     apply_config_file,
