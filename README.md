@@ -4,7 +4,7 @@
 [![Platform: Linux | Windows](https://img.shields.io/badge/Platform-Linux%20%7C%20Windows-success.svg)](#installation)
 [![Zero Core Dependencies](https://img.shields.io/badge/Core%20Dependencies-Zero-orange.svg)](#installation)
 [![Tests: 64/64 Passing](https://img.shields.io/badge/Tests-64%2F64-brightgreen.svg)](#tests)
-[![CI](https://img.shields.io/badge/CI-GitHub%20Actions-2088FF.svg)](.github/workflows/ci.yml)
+[![CI](https://github.com/xqmo910-code/code-health-bot/actions/workflows/ci.yml/badge.svg)](https://github.com/xqmo910-code/code-health-bot/actions/workflows/ci.yml)
 [![License: MIT](https://img.shields.io/badge/License-MIT-green.svg)](LICENSE)
 
 > **Static Code Analysis · Security Scanning · Performance Auditing · Duplication Detection · Test Coverage · Dependency Management**
