@@ -1,0 +1,75 @@
+[build-system]
+requires = ["setuptools>=64"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "code-health-bot"
+version = "1.0.0"
+description = "Kapsamlı kod sağlık analiz sistemi"
+readme = "README.md"
+requires-python = ">=3.9"
+license = "MIT"
+keywords = ["code-quality", "security", "analysis", "ci-cd"]
+classifiers = [
+    "Development Status :: 5 - Production/Stable",
+    "Programming Language :: Python :: 3",
+    "Topic :: Software Development :: Quality Assurance",
+]
+
+[project.optional-dependencies]
+windows = ["colorama"]
+yaml = ["pyyaml"]
+toml = ["tomli; python_version < '3.11'"]
+dev = ["mypy", "ruff", "pytest"]
+api = ["fastapi>=0.100", "uvicorn[standard]>=0.23", "pydantic>=2.0"]
+
+[project.scripts]
+code-health-bot = "main:main"
+
+[tool.setuptools]
+py-modules = ["main", "config", "engine"]
+
+[tool.setuptools.packages.find]
+where = ["."]
+include = ["ai*", "analyzers*", "api*", "reports*", "utils*"]
+
+# ── mypy ───────────────────────────────────────────────
+
+[tool.mypy]
+python_version = "3.9"
+warn_return_any = true
+warn_unused_configs = true
+disallow_untyped_defs = false
+check_untyped_defs = true
+ignore_missing_imports = true
+
+# ── ruff (lint) ────────────────────────────────────────
+
+[tool.ruff]
+target-version = "py39"
+line-length = 100
+
+[tool.ruff.lint]
+select = [
+    "E",    # pycodestyle errors
+    "W",    # pycodestyle warnings
+    "F",    # pyflakes
+    "I",    # isort
+    "B",    # flake8-bugbear
+    "UP",   # pyupgrade
+]
+ignore = [
+    "E501",   # line too long (handled by formatter)
+    "E741",   # ambiguous variable name (pervasive: `l` in comprehensions)
+    "B008",   # function call in default argument (dataclass pattern)
+]
+
+[tool.ruff.lint.per-file-ignores]
+"test_all.py" = ["F811"]   # redefined — test functions share names
+
+# ── pytest ─────────────────────────────────────────────
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+python_files = ["test_*.py"]
+python_functions = ["test_*"]
