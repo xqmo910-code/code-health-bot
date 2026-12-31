@@ -1,6 +1,7 @@
 """Kod kalitesi analizi — fonksiyon uzunluğu, complexity, stil."""
 
 import ast
+import os
 import re
 import time
 from typing import Any
@@ -14,10 +15,20 @@ class QualityAnalyzer(BaseAnalyzer):
         self.description = "Kod kalitesi, kompleksite ve bakım kolaylığı analizi"
         self.category = IssueCategory.QUALITY
 
+    _DEP_MANIFEST_NAMES = frozenset({
+        'requirements.txt', 'package.json', 'pipfile',
+        'pyproject.toml', 'cargo.toml', 'go.mod', 'gemfile', 'composer.json',
+    })
+
     def analyze(self, file_path: str, content: str, config: Any) -> AnalysisResult:
         start = time.time()
         result = AnalysisResult(analyzer_name=self.name)
         lines = content.split('\n')
+        result.files_analyzed = 1
+        basename = os.path.basename(file_path).lower()
+        if basename in self._DEP_MANIFEST_NAMES or (basename.startswith('requirements') and basename.endswith('.txt')):
+            result.execution_time = time.time() - start
+            return result
         result.add_metric("total_lines", len(lines))
         result.add_metric("non_empty_lines", sum(1 for l in lines if l.strip()))
         result.add_metric("comment_lines", sum(1 for l in lines if self._is_comment(l)))
@@ -65,7 +76,9 @@ class QualityAnalyzer(BaseAnalyzer):
                 severity=Severity.LOW, category=IssueCategory.QUALITY,
                 suggestion="Parametreleri bir dataclass veya dict'e taşıyın", rule_id="Q003"))
         # Strip comments before complexity calculation to avoid FP on comment keywords
-        clean_fls = [re.sub(r'#.*$', '', l) for l in fls]
+        is_hash_comment = file_path.lower().endswith(('.py', '.rb', '.sh', '.bash', '.pl', '.r'))
+        comment_re = r'#.*$' if is_hash_comment else r'(?://.*$|#.*$)'
+        clean_fls = [re.sub(comment_re, '', l) for l in fls]
         cx = self._calculate_complexity('\n'.join(clean_fls))
         if cx > limits['complexity']:
             result.add_issue(Issue(
@@ -96,8 +109,8 @@ class QualityAnalyzer(BaseAnalyzer):
     @staticmethod
     def _calculate_complexity(code: str) -> int:
         keywords = [r'\bif\b', r'\belif\b', r'\belse\b', r'\bfor\b', r'\bwhile\b',
-                    r'\band\b', r'\bor\b', r'\bexcept\b', r'\bcatch\b', r'\bcase\b',
-                    r'\breturn\b.*\bor\b']
+                    r'\band\b', r'\bor\b', r'&&', r'\|\|', r'\bexcept\b', r'\bcatch\b',
+                    r'\bcase\b', r'\?\.', r'\?\s*[^:]+:', r'\breturn\b.*\bor\b']
         return 1 + sum(len(re.findall(kw, code)) for kw in keywords)
 
     def _calculate_nesting(self, lines: list) -> int:

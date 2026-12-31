@@ -87,12 +87,42 @@ while [[ $# -gt 0 ]]; do
 done
 
 # ── Başlat ────────────────────────────────────────────────────────
+IS_REMOTE=0
+case "$HOST" in
+    127.0.0.1|localhost|::1|\[::1\]) IS_REMOTE=0 ;;
+    *) IS_REMOTE=1 ;;
+esac
+
+HAS_VALID_KEY=0
+if [ -n "${CODE_HEALTH_API_KEY:-}" ] && [[ "${CODE_HEALTH_API_KEY}" != *your-* ]] && [[ "${CODE_HEALTH_API_KEY}" != *your_* ]] && [[ "${CODE_HEALTH_API_KEY}" != change-me* ]]; then
+    HAS_VALID_KEY=1
+elif [ -n "${API_KEY:-}" ] && [[ "${API_KEY}" != *your-* ]] && [[ "${API_KEY}" != *your_* ]] && [[ "${API_KEY}" != change-me* ]]; then
+    HAS_VALID_KEY=1
+fi
+
+if [ "$IS_REMOTE" -eq 1 ] && [ "$HAS_VALID_KEY" -eq 0 ]; then
+    echo "❌ Güvenlik hatası: Loopback (127.0.0.1) dışına bağlanırken güçlü bir API_KEY ayarlanmalıdır."
+    echo "   .env dosyasında API_KEY belirleyin veya --host 127.0.0.1 kullanın."
+    exit 1
+fi
+
+if [ "$HAS_VALID_KEY" -eq 0 ] && [ "${API_ALLOW_UNAUTHENTICATED:-0}" != "1" ]; then
+    API_KEY="$("$PYTHON_BIN" -c 'import secrets; print(secrets.token_urlsafe(24))')"
+    export API_KEY
+    GENERATED_KEY_MSG="$API_KEY"
+else
+    GENERATED_KEY_MSG="${CODE_HEALTH_API_KEY:-${API_KEY:-}}"
+fi
+
 echo ""
 echo "╔══════════════════════════════════════════════════════╗"
 echo "║  🚀 Code Health Bot API                             ║"
 echo "╠══════════════════════════════════════════════════════╣"
 echo "║  Adres : http://${HOST}:${PORT}"
 echo "║  Doküman: http://${HOST}:${PORT}/docs"
+if [ -n "$GENERATED_KEY_MSG" ]; then
+    echo "║  API Key (X-API-Key): ${GENERATED_KEY_MSG}"
+fi
 echo "╚══════════════════════════════════════════════════════╝"
 echo ""
 

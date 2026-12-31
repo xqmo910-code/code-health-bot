@@ -14,7 +14,7 @@ _OUTPUT_FORMAT = """
 {
   "issues": [
     {
-      "line": <satır_numarası, integer, bilinmiyorsa 0>,
+      "line": <satır_numarası, integer, bilinmiyorsa 1>,
       "severity": "critical|high|medium|low|info",
       "message": "<Türkçe, kısa ve net açıklama>",
       "suggestion": "<Türkçe, düzeltme önerisi>",
@@ -30,7 +30,7 @@ _OUTPUT_FORMAT = """
 
 KURALLAR:
 - SADECE gerçek sorunları raporla. False positive üretme.
-- Her issue için spesifik satır numarası ver. Bilmiyorsan 0 yaz.
+- Her issue için spesifik satır numarası ver (1 tabanlı). Bilmiyorsan 1 yaz.
 - Cevabın sadece geçerli JSON olmalı, ```json ``` blokları OLMADAN.
 """
 
@@ -243,14 +243,17 @@ Bu dosyadaki bağımlılık sorunlarını JSON formatında raporla."""
 # ── Yardımcı ───────────────────────────────────────────────────
 
 def _detect_language(file_path: str) -> str:
-    """Dosya uzantısına göre dil belirle."""
+    """Dosya uzantısına göre dil belirle (23+ dil desteği)."""
     ext_map = {
-        '.py': 'python', '.js': 'javascript', '.ts': 'typescript',
-        '.jsx': 'javascript', '.tsx': 'typescript', '.go': 'go',
+        '.py': 'python', '.js': 'javascript', '.jsx': 'javascript',
+        '.mjs': 'javascript', '.cjs': 'javascript',
+        '.ts': 'typescript', '.tsx': 'typescript', '.go': 'go',
         '.rs': 'rust', '.java': 'java', '.rb': 'ruby', '.php': 'php',
-        '.cs': 'csharp', '.c': 'c', '.cpp': 'cpp', '.h': 'c',
-        '.swift': 'swift', '.kt': 'kotlin', '.scala': 'scala',
-        '.sh': 'bash', '.sql': 'sql', '.html': 'html', '.css': 'css',
+        '.cs': 'csharp', '.c': 'c', '.cpp': 'cpp', '.cc': 'cpp', '.cxx': 'cpp',
+        '.h': 'c', '.hpp': 'cpp', '.swift': 'swift', '.kt': 'kotlin', '.kts': 'kotlin',
+        '.scala': 'scala', '.dart': 'dart', '.lua': 'lua', '.r': 'r', '.pl': 'perl',
+        '.sh': 'bash', '.bash': 'bash', '.ps1': 'powershell', '.sql': 'sql',
+        '.vue': 'vue', '.svelte': 'svelte', '.html': 'html', '.css': 'css',
         '.json': 'json', '.yaml': 'yaml', '.yml': 'yaml',
         '.toml': 'toml', '.dockerfile': 'dockerfile', '.md': 'markdown',
     }

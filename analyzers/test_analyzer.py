@@ -46,7 +46,7 @@ class TestAnalyzer(BaseAnalyzer):
             names = ', '.join(untested[:5])
             suffix = '...' if len(untested) > 5 else ''
             result.add_issue(Issue(
-                file_path="(proje geneli)", line_number=0,
+                file_path=untested[0], line_number=1,
                 message=f"Test kapsamı düşük: %{ratio * 100:.0f} "
                         f"({len(untested)} dosyada test yok)",
                 severity=severity, category=self.category,
@@ -71,7 +71,7 @@ class TestAnalyzer(BaseAnalyzer):
             avg = total_assertions / total_funcs
             if avg < 1.5:
                 result.add_issue(Issue(
-                    file_path="(proje geneli)", line_number=0,
+                    file_path=test_files[0] if test_files else "tests/", line_number=1,
                     message=f"Düşük assertion oranı: ortalama {avg:.1f} assertion/test",
                     severity=Severity.MEDIUM, category=self.category,
                     suggestion="Her test fonksiyonunda en az 2-3 assertion olmalı",

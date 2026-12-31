@@ -3,17 +3,19 @@
 import os
 
 _LANGUAGES = {
-    'python': {'.py': None}, 'javascript': {'.js': None, '.jsx': None},
-    'typescript': {'.ts': None, '.tsx': None}, 'java': {'.java': None},
-    'go': {'.go': None}, 'rust': {'.rs': None},
-    'c': {'.c': None, '.h': None}, 'cpp': {'.cpp': None, '.hpp': None},
+    'python': {'.py': None},
+    'javascript': {'.js': None, '.jsx': None, '.mjs': None, '.cjs': None},
+    'typescript': {'.ts': None, '.tsx': None},
+    'java': {'.java': None}, 'go': {'.go': None}, 'rust': {'.rs': None},
+    'c': {'.c': None, '.h': None}, 'cpp': {'.cpp': None, '.cc': None, '.cxx': None, '.hpp': None},
     'csharp': {'.cs': None}, 'ruby': {'.rb': None}, 'php': {'.php': None},
-    'swift': {'.swift': None}, 'kotlin': {'.kt': None}, 'scala': {'.scala': None},
-    'r': {'.r': None}, 'lua': {'.lua': None}, 'perl': {'.pl': None},
+    'swift': {'.swift': None}, 'kotlin': {'.kt': None, '.kts': None}, 'scala': {'.scala': None},
+    'dart': {'.dart': None}, 'lua': {'.lua': None}, 'r': {'.r': None}, 'perl': {'.pl': None},
     'shell': {'.sh': None, '.bash': None}, 'powershell': {'.ps1': None},
-    'sql': {'.sql': None}, 'html': {'.html': None}, 'css': {'.css': None},
+    'sql': {'.sql': None}, 'vue': {'.vue': None}, 'svelte': {'.svelte': None},
+    'html': {'.html': None}, 'css': {'.css': None},
     'scss': {'.scss': None}, 'less': {'.less': None},
-    'vue': {'.vue': None}, 'svelte': {'.svelte': None}}
+}
 
 EXTENSION_LANGUAGE_MAP = {}
 for _lang, _exts in _LANGUAGES.items():

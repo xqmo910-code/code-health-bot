@@ -18,32 +18,47 @@ class RiskPattern:
 
 
 class SecurityAnalyzer(BaseAnalyzer):
-    _SELF_FILES = {'security_analyzer.py', 'config.py', 'performance_analyzer.py',
-                   'quality_analyzer.py', 'test_analyzer.py', 'duplication_analyzer.py',
-                   'dependency_analyzer.py', '_cross_file.py', 'test_all.py',
-                   'client.py', 'prompts.py', 'llm_analyzer.py', 'test_llm.py'}
+    _OWN_ANALYZER_MODULES = frozenset({
+        'security_analyzer.py', 'performance_analyzer.py', 'quality_analyzer.py',
+        'test_analyzer.py', 'duplication_analyzer.py', 'dependency_analyzer.py',
+        '_cross_file.py',
+    })
+    _OWN_AI_MODULES = frozenset({'prompts.py'})
+    _OWN_ANALYZERS_DIR = os.path.realpath(os.path.dirname(os.path.abspath(__file__)))
+    _OWN_AI_DIR = os.path.realpath(os.path.join(os.path.dirname(_OWN_ANALYZERS_DIR), 'ai'))
+
     _RISKY_PATTERNS = [
-        RiskPattern(r'eval\s*\(', Severity.CRITICAL, "eval() kullanımı - kod enjeksiyon riski",
+        RiskPattern(r'\beval\s*\(', Severity.CRITICAL, "eval() kullanımı - kod enjeksiyon riski",
                     "eval() yerine ast.literal_eval() kullanın"),
-        RiskPattern(r'exec\s*\(', Severity.CRITICAL, "exec() kullanımı - kod enjeksiyon riski",
-                    "exec() kaçınılmalıdır"),
-        RiskPattern(r'subprocess\.call\s*\([^)]*shell\s*=\s*True', Severity.HIGH,
+        RiskPattern(r'\bexec\s*\(', Severity.CRITICAL, "exec() kullanımı - kod enjeksiyon riski",
+                    "exec() kullanımından kaçının"),
+        RiskPattern(r'subprocess\.(?:call|run|Popen)\s*\([^)]*shell\s*=\s*True', Severity.HIGH,
                     "subprocess'te shell=True kullanımı", "shell=False kullanın"),
-        RiskPattern(r'os\.system\s*\(', Severity.HIGH, "os.system() kullanımı",
+        RiskPattern(r'\bos\.system\s*\(', Severity.HIGH, "os.system() kullanımı",
                     "subprocess modülünü güvenli bir şekilde kullanın"),
-        RiskPattern(r'__import__\s*\(', Severity.MEDIUM, "Dinamik import kullanımı",
+        RiskPattern(r'\b__import__\s*\(', Severity.MEDIUM, "Dinamik import kullanımı",
                     "Statik import tercih edin"),
         RiskPattern(r'(?<!re\.)\bcompile\s*\(', Severity.MEDIUM,
                     "Dinamik kod derleme (re.compile hariç)",
                     "Güvenli olmayan kod derleme riski"),
-        RiskPattern(r'pickle\.loads?\s*\(', Severity.HIGH, "Pickle deserialization - RCE riski",
+        RiskPattern(r'\bpickle\.loads?\s*\(', Severity.HIGH, "Pickle deserialization - RCE riski",
                     "JSON veya msgpack kullanın"),
-        RiskPattern(r'marshal\.loads?\s*\(', Severity.HIGH, "Marshal deserialization - RCE riski",
+        RiskPattern(r'\bmarshal\.loads?\s*\(', Severity.HIGH, "Marshal deserialization - RCE riski",
                     "Güvenli formatları tercih edin"),
-        RiskPattern(r'yaml\.load\s*\([^)]*\)(?!.*Loader)', Severity.HIGH,
+        RiskPattern(r'\byaml\.load\s*\([^)]*\)(?!.*Loader)', Severity.HIGH,
                     "Güvenli olmayan YAML yükleme", "yaml.safe_load() kullanın"),
-        RiskPattern(r'jsonpickle\.decode\s*\(', Severity.MEDIUM,
-                    "jsonpickle deserialization riski", "JSON veya msgpack kullanın")]
+        RiskPattern(r'\bjsonpickle\.decode\s*\(', Severity.MEDIUM,
+                    "jsonpickle deserialization riski", "JSON veya msgpack kullanın"),
+        RiskPattern(r'\bnew\s+Function\s*\(', Severity.HIGH,
+                    "Dinamik Function() oluşturma - kod enjeksiyon riski",
+                    "Dinamik kod çalıştırmaktan kaçının"),
+        RiskPattern(r'child_process\.(?:exec|execSync)\s*\(', Severity.HIGH,
+                    "child_process.exec kullanımı - komut enjeksiyon riski",
+                    "child_process.execFile veya execFileSync kullanın"),
+        RiskPattern(r'\b(?:shell_exec|passthru)\s*\(', Severity.HIGH,
+                    "Komut çalıştırma fonksiyonu kullanımı - enjeksiyon riski",
+                    "Kullanıcı girdilerini sanitize edin veya güvenli API kullanın"),
+    ]
 
     def __init__(self):
         super().__init__()
@@ -51,14 +66,40 @@ class SecurityAnalyzer(BaseAnalyzer):
         self.description = "Güvenlik açıkları, secret'lar ve riskli kod tespiti"
         self.category = IssueCategory.SECURITY
 
+    def _is_internal_definition_file(self, file_path: str, content: str) -> bool:
+        """Yalnızca code-health-bot'un kendi kural tanımlama dosyalarını hariç tut.
+
+        Taranan kullanıcı projelerindeki config.py, client.py, prompts.py veya tests/
+        klasörleri asla atlanmaz.
+        """
+        if not file_path:
+            return False
+        if os.path.exists(file_path):
+            real_path = os.path.realpath(file_path)
+            real_dir = os.path.dirname(real_path)
+            basename = os.path.basename(real_path)
+            if real_dir == self._OWN_ANALYZERS_DIR and basename in self._OWN_ANALYZER_MODULES:
+                return True
+            if real_dir == self._OWN_AI_DIR and basename in self._OWN_AI_MODULES:
+                return True
+            return False
+        norm = file_path.replace('\\', '/')
+        if '/' not in norm and norm in self._OWN_ANALYZER_MODULES:
+            low_content = content.lower()
+            if any(tok in low_content for tok in (
+                '_risky_patterns', 'riskpattern(', 'loopcheck(', 'linecheck(', 'risky_patterns'
+            )):
+                return True
+            if 'severity.' in low_content and "r'" in low_content:
+                return True
+        return False
+
     def analyze(self, file_path: str, content: str, config: Any) -> AnalysisResult:
         start = time.time()
         result = AnalysisResult(analyzer_name=self.name)
         lines = content.split('\n')
         result.files_analyzed = 1
-        basename = os.path.basename(file_path) if 'os' in dir() else file_path.rsplit('/', 1)[-1]
-        norm_path = file_path.replace('\\', '/')
-        is_self_file = basename in self._SELF_FILES or '/tests/' in norm_path
+        is_self_file = self._is_internal_definition_file(file_path, content)
         if not is_self_file:
             self._check_secrets(file_path, lines, result, config)
             for i, line in enumerate(lines, 1):
@@ -81,14 +122,16 @@ class SecurityAnalyzer(BaseAnalyzer):
         result.execution_time = time.time() - start
         return result
 
+    _PLACEHOLDER_TOKENS = ('your-', 'your_', '<your', 'changeme', 'replace-me', 'replace_me', 'placeholder', 'example-key')
+
     def _check_secrets(self, file_path, lines, result, config):
         patterns = [
-            r'(?i)(api[_-]?key|apikey)\s*[=:]\s*["\'][^"\']{8,}["\']',
-            r'(?i)(secret|passwd|password|pwd)\s*[=:]\s*["\'][^"\']{4,}["\']',
-            r'(?i)(access[_-]?token|auth[_-]?token)\s*[=:]\s*["\'][^"\']{8,}["\']',
-            r'(?i)(private[_-]?key)\s*[=:]\s*["\'][^"\']+["\']',
+            r'(?i)(api[_-]?key|apikey)\s*(?::=|=|:)\s*["\'][^"\']{8,}["\']',
+            r'(?i)(secret|passwd|password|pwd)\s*(?::=|=|:)\s*["\'][^"\']{4,}["\']',
+            r'(?i)(access[_-]?token|auth[_-]?token)\s*(?::=|=|:)\s*["\'][^"\']{8,}["\']',
+            r'(?i)(private[_-]?key)\s*(?::=|=|:)\s*["\'][^"\']+["\']',
             r'-----BEGIN\s+(RSA\s+)?PRIVATE\s+KEY-----',
-            r'(?i)aws[_-]?secret[_-]?access[_-]?key\s*[=:]',
+            r'(?i)aws[_-]?secret[_-]?access[_-]?key\s*(?::=|=|:)\s*["\'][^"\']+["\']',
             r'(?i)connection_string\s*=\s*["\'][^"\']+["\']']
         user_patterns = getattr(config, 'extra_secret_patterns', None)
         if not user_patterns:
@@ -103,6 +146,9 @@ class SecurityAnalyzer(BaseAnalyzer):
         for i, line in enumerate(lines, 1):
             stripped = line.strip()
             if self._is_comment(stripped) or self._is_empty(stripped):
+                continue
+            lower_line = stripped.lower()
+            if any(tok in lower_line for tok in self._PLACEHOLDER_TOKENS):
                 continue
             for pattern in patterns:
                 if re.search(pattern, line):

@@ -44,6 +44,9 @@ def _load_dotenv() -> None:
                 key, _, val = line.partition('=')
                 key = key.strip()
                 val = val.strip().strip('"').strip("'")
+                low_val = val.lower()
+                if any(tok in low_val for tok in ('your-', 'your_', 'change-me', 'change_me')):
+                    continue
                 if key and key not in os.environ:
                     os.environ[key] = val
     except OSError:

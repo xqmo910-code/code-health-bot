@@ -30,13 +30,19 @@ class IssueCategory(Enum):
 class Issue:
     file_path: str
     line_number: int
-    column: int = 0
+    column: int = 1
     message: str = ""
     severity: Severity = Severity.LOW
     category: IssueCategory = IssueCategory.QUALITY
     code_snippet: str = ""
     suggestion: str = ""
     rule_id: str = ""
+
+    def __post_init__(self) -> None:
+        if not isinstance(self.line_number, int) or self.line_number < 1:
+            self.line_number = 1
+        if not isinstance(self.column, int) or self.column < 1:
+            self.column = 1
 
     def to_dict(self) -> Dict[str, Any]:
         return {"file": self.file_path, "line": self.line_number,
@@ -108,11 +114,19 @@ class BaseAnalyzer(ABC):
 
     def _get_function_name(self, line: str) -> Optional[str]:
         import re as _re
-        for pattern in (r'def\s+(\w+)', r'function\s+(\w+)',
-                        r'(\w+)\s*\([^)]*\)\s*{', r'func\s+(\w+)', r'fn\s+(\w+)'):
+        for pattern in (
+            r'\b(?:async\s+)?def\s+(\w+)',
+            r'\bfunction\s+(\w+)',
+            r'\bfunc\s+(?:\([^)]*\)\s*)?(\w+)\s*\(',
+            r'\bfn\s+(\w+)',
+            r'\b(?:public|private|protected|internal|static|final|virtual|async|pub(?:\([^)]*\))?)\s+(?:[\w<>\[\],.?]+\s+)+(\w+)\s*\(',
+            r'(\w+)\s*\([^)]*\)\s*(?:->[^{]+)?\{',
+        ):
             match = _re.search(pattern, line)
             if match:
-                return match.group(1)
+                name = match.group(1)
+                if name not in ('if', 'for', 'while', 'switch', 'catch', 'else', 'return', 'with'):
+                    return name
         return None
 
     @staticmethod

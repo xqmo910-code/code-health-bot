@@ -149,7 +149,17 @@ def _is_test_basename(file_path: str) -> bool:
         bn))
 
 
-def _run_single_analyzer(analyzer, name, file_contents, config, sast_ignore):
+def _call_analyze_project(analyzer, name, file_contents, config, target_dir=None):
+    if name == 'test':
+        source_files = [f for f in file_contents if not _is_test_basename(f)]
+        test_files = [f for f in file_contents if _is_test_basename(f)]
+        return analyzer.analyze_project(source_files, test_files, config)
+    if target_dir is not None and name == 'dependency':
+        return analyzer.analyze_project(file_contents, config, target_dir=target_dir)
+    return analyzer.analyze_project(file_contents, config)
+
+
+def _run_single_analyzer(analyzer, name, file_contents, config, sast_ignore, target_dir=None):
     combined = _create_combined_result(analyzer.name)
     start = time.time()
     if config.parallel > 0 and len(file_contents) > 10:
@@ -159,18 +169,9 @@ def _run_single_analyzer(analyzer, name, file_contents, config, sast_ignore):
             _safe_merge(analyzer, fp, c, config, combined)
     if hasattr(analyzer, 'analyze_project'):
         try:
-            if name == 'test':
-                source_files = [f for f in file_contents
-                                if not _is_test_basename(f)]
-                test_files = [f for f in file_contents
-                              if _is_test_basename(f)]
-                _merge_file_result(
-                    combined,
-                    analyzer.analyze_project(source_files, test_files, config))
-            else:
-                _merge_file_result(
-                    combined,
-                    analyzer.analyze_project(file_contents, config))
+            _merge_file_result(
+                combined,
+                _call_analyze_project(analyzer, name, file_contents, config, target_dir))
         except Exception as e:
             logger.warning("Proje analizi (%s): %s", name, e)
             print(f"  {Colors.RED}⚠️  Proje analizi ({name}): {e}{Colors.RESET}")
@@ -182,20 +183,27 @@ def _run_single_analyzer(analyzer, name, file_contents, config, sast_ignore):
 def run_analysis(target_dir, config):
     results = {}
     file_contents = _prepare_files(target_dir, config)
+    has_dep_files = False
     if not file_contents:
-        print(f"{Colors.YELLOW}⚠️  Analiz edilecek dosya bulunamadı!{Colors.RESET}")
-        return results
+        scanner = FileScanner(config)
+        if os.path.isdir(target_dir) and scanner.scan_dependency_files(target_dir):
+            has_dep_files = True
+        else:
+            print(f"{Colors.YELLOW}⚠️  Analiz edilecek dosya bulunamadı!{Colors.RESET}")
+            return results
     sast_ignore = SastIgnore(target_dir)
 
     # LLM modu: statik yerine LLM analizörlerini kullan
     if config.use_llm:
+        if not file_contents:
+            return results
         llm_analyzers = _get_llm_analyzers(config)
         for name, analyzer in llm_analyzers.items():
             if name not in config.active_analyzers:
                 continue
             print(f"\n{Colors.BLUE}🤖 {name.upper()} (LLM) analizi yapılıyor...{Colors.RESET}")
             combined, total_time = _run_single_analyzer(
-                analyzer, name, file_contents, config, sast_ignore)
+                analyzer, name, file_contents, config, sast_ignore, target_dir=target_dir)
             results[analyzer.name] = combined
             print_analyzer_result(analyzer.name, combined['score'],
                                   len(combined['issues']), total_time)
@@ -204,10 +212,12 @@ def run_analysis(target_dir, config):
     for name, AnalyzerClass in ANALYZER_CLASSES.items():
         if name not in config.active_analyzers:
             continue
+        if not file_contents and not (has_dep_files and name == 'dependency'):
+            continue
         print(f"\n{Colors.BLUE}🔍 {name.upper()} analizi yapılıyor...{Colors.RESET}")
         analyzer = AnalyzerClass()
         combined, total_time = _run_single_analyzer(
-            analyzer, name, file_contents, config, sast_ignore)
+            analyzer, name, file_contents, config, sast_ignore, target_dir=target_dir)
         results[analyzer.name] = combined
         print_analyzer_result(analyzer.name, combined['score'],
                               len(combined['issues']), total_time)

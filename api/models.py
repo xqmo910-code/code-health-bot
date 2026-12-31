@@ -120,11 +120,17 @@ class ScanRequest(BaseModel):
 
     @field_validator("target")
     @classmethod
-    def _validate_target_exists(cls, v: str) -> str:
-        import os
-        if not os.path.isdir(os.path.abspath(v)):
-            raise ValueError(f"Dizin bulunamadı: {v}")
-        return os.path.abspath(v)
+    def _validate_target_not_empty(cls, v: str) -> str:
+        cleaned = v.strip()
+        if not cleaned:
+            raise ValueError("Hedef dizin boş olamaz")
+        return cleaned
+
+    @field_validator("output_directory")
+    @classmethod
+    def _validate_output_dir_not_empty(cls, v: str) -> str:
+        cleaned = v.strip()
+        return cleaned or "./reports"
 
 
 # ── Response models ──────────────────────────────────────────────
@@ -133,8 +139,8 @@ class ScanRequest(BaseModel):
 class IssueItem(BaseModel):
     """Tek bir kod sorunu."""
     file: str = Field(description="Dosya yolu (proje köküne göre)")
-    line: int = Field(default=0, ge=0)
-    column: int = Field(default=0, ge=0)
+    line: int = Field(default=1, ge=1)
+    column: int = Field(default=1, ge=1)
     severity: Severity
     category: str
     message: str

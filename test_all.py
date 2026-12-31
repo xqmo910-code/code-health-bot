@@ -29,11 +29,13 @@ def _collect_tests():
     from tests import (
         test_config, test_scanner, test_analyzers,
         test_reports, test_pipeline, test_engine, test_diff, test_llm,
+        test_regressions,
     )
 
     modules = [
         test_config, test_scanner, test_analyzers,
         test_reports, test_pipeline, test_engine, test_diff, test_llm,
+        test_regressions,
     ]
 
     tests = []

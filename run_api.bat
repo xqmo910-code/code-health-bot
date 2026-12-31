@@ -33,7 +33,29 @@ echo [HATA] Bilinmeyen arguman: %~1
 exit /b 1
 
 :run_server
+set "IS_REMOTE=0"
+if /I "%API_HOST%"=="127.0.0.1" set "IS_REMOTE=0"
+if /I "%API_HOST%"=="localhost" set "IS_REMOTE=0"
+if /I not "%API_HOST%"=="127.0.0.1" if /I not "%API_HOST%"=="localhost" set "IS_REMOTE=1"
+
+set "EFFECTIVE_KEY=%CODE_HEALTH_API_KEY%"
+if not defined EFFECTIVE_KEY set "EFFECTIVE_KEY=%API_KEY%"
+if defined EFFECTIVE_KEY (
+    echo !EFFECTIVE_KEY! | findstr /I "your- your_ change-me" >nul && set "EFFECTIVE_KEY="
+)
+
+if "%IS_REMOTE%"=="1" if not defined EFFECTIVE_KEY (
+    echo [GUVENLIK HATASI] Loopback disina baglanirken API_KEY ayarlanmalidir.
+    exit /b 1
+)
+
+if not defined EFFECTIVE_KEY if not "%API_ALLOW_UNAUTHENTICATED%"=="1" (
+    for /f "delims=" %%K in ('%PYTHON_BIN% -c "import secrets; print(secrets.token_urlsafe(24))"') do set "API_KEY=%%K"
+    set "EFFECTIVE_KEY=!API_KEY!"
+)
+
 echo.
 echo Code Health Bot API - http://%API_HOST%:%API_PORT%/docs
+if defined EFFECTIVE_KEY echo API Key (X-API-Key): %EFFECTIVE_KEY%
 echo.
 %PYTHON_BIN% -m uvicorn api.server:app --host %API_HOST% --port %API_PORT% %EXTRA_ARGS% --log-level info

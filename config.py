@@ -48,18 +48,40 @@ class TestConfig:
     low_coverage_threshold: float = 0.3
 
 
+DEPENDENCY_FILE_PATTERNS: List[str] = [
+    'requirements.txt', 'requirements*.txt', 'package.json',
+    'setup.py', 'setup.cfg', 'Pipfile', 'pyproject.toml',
+    'Cargo.toml', 'go.mod', 'Gemfile', 'composer.json',
+]
+
+# 23+ programming languages scanned by default
+DEFAULT_EXTENSIONS: List[str] = [
+    ".py", ".js", ".jsx", ".mjs", ".cjs", ".ts", ".tsx",
+    ".java", ".go", ".rs", ".rb", ".php", ".cs",
+    ".c", ".cpp", ".cc", ".cxx", ".h", ".hpp",
+    ".swift", ".kt", ".kts", ".scala", ".sh", ".bash",
+    ".ps1", ".sql", ".vue", ".svelte", ".dart", ".lua", ".r", ".pl",
+]
+
+
 @dataclass
 class DependencyConfig:
-    dependency_files: List[str] = field(default_factory=lambda: [
-        'requirements.txt', 'package.json', 'setup.py',
-        'Pipfile', 'pyproject.toml', 'Cargo.toml', 'go.mod'])
+    dependency_files: List[str] = field(default_factory=lambda: list(DEPENDENCY_FILE_PATTERNS))
+
+
+@dataclass
+class APIConfig:
+    api_key: Optional[str] = None
+    allowed_origins: List[str] = field(default_factory=list)
+    allowed_scan_roots: List[str] = field(default_factory=list)
+    reports_dir: str = "./reports"
+    allow_auto_llm: bool = False
 
 
 @dataclass
 class AnalysisConfig:
     target_directory: str = "."
-    extensions: List[str] = field(default_factory=lambda: [
-        ".py", ".js", ".ts", ".jsx", ".tsx"])
+    extensions: List[str] = field(default_factory=lambda: list(DEFAULT_EXTENSIONS))
     exclude_dirs: List[str] = field(default_factory=lambda: [
         "node_modules", "__pycache__", ".git", ".venv",
         "venv", "env", ".env", "dist", "build",
@@ -91,12 +113,13 @@ class AnalysisConfig:
     duplication: DuplicationConfig = field(default_factory=DuplicationConfig)
     test: TestConfig = field(default_factory=TestConfig)
     dependency: DependencyConfig = field(default_factory=DependencyConfig)
+    api: APIConfig = field(default_factory=APIConfig)
 
 
 _SUB_CONFIG_MAP = {
     'quality': QualityConfig, 'security': SecurityConfig,
     'performance': PerformanceConfig, 'duplication': DuplicationConfig,
-    'test': TestConfig, 'dependency': DependencyConfig,
+    'test': TestConfig, 'dependency': DependencyConfig, 'api': APIConfig,
 }
 _TOP_LEVEL_FIELDS = {f.name for f in fields(AnalysisConfig)}
 

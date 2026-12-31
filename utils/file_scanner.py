@@ -104,6 +104,41 @@ class FileScanner:
         return ext.lower() in [e.lower() if e.startswith('.') else f'.{e.lower()}'
                                for e in self.extensions]
 
+    def scan_dependency_files(self, root_dir: str, patterns: Optional[List[str]] = None) -> List[str]:
+        """Uzantı filtresinden bağımsız olarak bağımlılık manifest dosyalarını bul."""
+        if patterns is None:
+            dep_cfg = getattr(self.config, 'dependency', None) if self.config else None
+            patterns = list(getattr(dep_cfg, 'dependency_files', None) or [
+                'requirements.txt', 'requirements*.txt', 'package.json',
+                'setup.py', 'setup.cfg', 'Pipfile', 'pyproject.toml',
+                'Cargo.toml', 'go.mod', 'Gemfile', 'composer.json',
+            ])
+        root = Path(root_dir).resolve()
+        if not root.exists() or not root.is_dir():
+            return []
+        found_files: List[str] = []
+        visited_real_paths = set()
+        for dirpath, dirnames, filenames in os.walk(root, followlinks=False):
+            real_dir = os.path.realpath(dirpath)
+            if real_dir in visited_real_paths:
+                dirnames.clear()
+                continue
+            visited_real_paths.add(real_dir)
+            dirnames[:] = [d for d in dirnames if not self._is_excluded_dir(d)]
+            for filename in filenames:
+                if filename in _SENSITIVE_FILES or self._is_excluded_file(filename):
+                    continue
+                if not any(fnmatch.fnmatch(filename, p) for p in patterns):
+                    continue
+                full_path = os.path.join(dirpath, filename)
+                try:
+                    if os.path.getsize(full_path) > self.max_file_size:
+                        continue
+                except OSError:
+                    continue
+                found_files.append(full_path)
+        return sorted(found_files)
+
     def get_file_stats(self, root_dir: str) -> Dict:
         files = self.scan(root_dir)
         stats = {'total_files': len(files), 'by_extension': {}, 'total_size': 0}

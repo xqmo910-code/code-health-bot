@@ -61,19 +61,31 @@ class PerformanceAnalyzer(BaseAnalyzer):
         self.description = "Performans sorunları, N+1 sorgular, bellek sızıntıları"
         self.category = IssueCategory.PERFORMANCE
 
+    _DEP_MANIFEST_NAMES = frozenset({
+        'requirements.txt', 'package.json', 'pipfile',
+        'pyproject.toml', 'cargo.toml', 'go.mod', 'gemfile', 'composer.json',
+    })
+
     def analyze(self, file_path: str, content: str, config: Any) -> AnalysisResult:
+        import os
         start = time.time()
         result = AnalysisResult(analyzer_name=self.name)
-        lines = content.split('\n')
         result.files_analyzed = 1
+        basename = os.path.basename(file_path).lower()
+        if basename in self._DEP_MANIFEST_NAMES or (basename.startswith('requirements') and basename.endswith('.txt')):
+            result.execution_time = time.time() - start
+            return result
+        lines = content.split('\n')
+        is_python = file_path.lower().endswith('.py')
         self._apply_checks(file_path, lines, result,
                            [self._STRING_CONCAT_CHECK, self._DB_CHECK],
                            line_filter=lambda l, i, s: self._is_in_loop(l, i),
                            flags=re.IGNORECASE)
-        self._apply_checks(file_path, lines, result,
-                           [self._GLOBAL_MUTABLE_CHECK, self._IMPORT_STAR_CHECK])
-        self._check_inefficient_patterns(file_path, lines, result)
-        self._check_large_iterations(file_path, lines, result)
+        if is_python:
+            self._apply_checks(file_path, lines, result,
+                               [self._GLOBAL_MUTABLE_CHECK, self._IMPORT_STAR_CHECK])
+            self._check_inefficient_patterns(file_path, lines, result)
+            self._check_large_iterations(file_path, lines, result)
         self._apply_checks(file_path, lines, result,
                            [self._REGEX_COMPILE_CHECK],
                            line_filter=lambda l, i, s: self._is_in_loop(l, i),
